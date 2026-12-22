@@ -515,50 +515,7 @@ DWORD GetCurrentThreadId()
 
 HANDLE OpenThread(DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD dwThreadId)
 {
-#if _SCE_TARGET_OS_ORBIS
-	auto libkernel = lpLibkernelBase;
-	if (libkernel == 0)
-	{
-		printf("Failed to get libkernel.sprx address\n");
-		return 0;
-	}
-
-	// See the matching note in hook.cpp's EnumerateThreads() — PS4-libkernel-specific
-	// offset. In practice this is unreachable on Prospero anyway since
-	// EnumerateThreads() never populates a tid for this to be called with there, but
-	// it's gated here too so it can't silently walk the wrong offset if that changes.
-	auto currentThread = *reinterpret_cast<thread**>(GetAbsoluteAddress(0x0058248, libkernel));
-	while (currentThread != nullptr)
-	{
-		if (currentThread->tid == dwThreadId)
-			return currentThread;
-
-		currentThread = currentThread->next;
-	}
-
-	return 0;
-#elif _SCE_TARGET_OS_PROSPERO
-	auto libkernel = lpLibkernelBase;
-	if (libkernel == 0)
-	{
-		printf("Failed to get libkernel.sprx address\n");
-		return 0;
-	}
-
-	// See the matching note in hook.cpp's EnumerateThreads() — PS4-libkernel-specific
-	// offset. In practice this is unreachable on Prospero anyway since
-	// EnumerateThreads() never populates a tid for this to be called with there, but
-	// it's gated here too so it can't silently walk the wrong offset if that changes.
-	auto currentThread = *reinterpret_cast<thread**>(GetAbsoluteAddress(0x006C218, libkernel));
-	while (currentThread != nullptr)
-	{
-		if (currentThread->tid == dwThreadId)
-			return currentThread;
-
-		currentThread = currentThread->next;
-	}
-	return 0;
-#endif
+	return GetById((uint32_t)dwThreadId);
 }
 
 // SuspendThread

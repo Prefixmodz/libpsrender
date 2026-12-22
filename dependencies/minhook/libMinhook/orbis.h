@@ -46,6 +46,7 @@ T GetExport(int handle, std::string function)
 		return 0;
 }
 
+thread* GetThreadListHead();
 thread* GetByName(const char* name);
 thread* GetById(uint32_t id);
 

@@ -245,21 +245,20 @@ static void ProcessThreadIPs(HANDLE hThread, UINT pos, UINT action) {
 }
 
 //-------------------------------------------------------------------------
-static VOID EnumerateThreads(PFROZEN_THREADS pThreads) {
-
-#if _SCE_TARGET_OS_ORBIS
-	auto currentThread = *reinterpret_cast<thread**>(GetAbsoluteAddress(0x0058248, lpLibkernelBase));
-	if (currentThread == nullptr)
+static VOID EnumerateThreads(PFROZEN_THREADS pThreads)
+{
+	auto firstThread = GetThreadListHead();
+	if (firstThread == nullptr)
 	{
-		printf("Failed to get current thread\n");
+		printf("Failed to get thread list\n");
+		return;
 	}
-	while (currentThread != nullptr)
+
+	DWORD currentTid = GetCurrentThreadId();
+	for (auto currentThread = firstThread; currentThread != nullptr; currentThread = currentThread->next)
 	{
-		if (currentThread->tid == GetCurrentThreadId())
-		{
-			currentThread = currentThread->next;
+		if ((DWORD)currentThread->tid == currentTid)
 			continue;
-		}
 
 		if (pThreads->pItems == NULL) {
 			pThreads->capacity = INITIAL_THREAD_CAPACITY;
@@ -277,43 +276,7 @@ static VOID EnumerateThreads(PFROZEN_THREADS pThreads) {
 			pThreads->pItems = p;
 		}
 		pThreads->pItems[pThreads->size++] = currentThread->tid;
-
-		currentThread = currentThread->next;
 	}
-#elif _SCE_TARGET_OS_PROSPERO
-	auto currentThread = *reinterpret_cast<thread**>(GetAbsoluteAddress(0x006C218, lpLibkernelBase));
-	if (currentThread == nullptr)
-	{
-		printf("Failed to get current thread\n");
-	}
-	while (currentThread != nullptr)
-	{
-		if (currentThread->tid == GetCurrentThreadId())
-		{
-			currentThread = currentThread->next;
-			continue;
-		}
-
-		if (pThreads->pItems == NULL) {
-			pThreads->capacity = INITIAL_THREAD_CAPACITY;
-			pThreads->pItems = (LPDWORD)HeapAlloc(
-				g_hHeap, 0, pThreads->capacity * sizeof(DWORD));
-			if (pThreads->pItems == NULL)
-				return;
-		}
-		else if (pThreads->size >= pThreads->capacity) {
-			LPDWORD p = (LPDWORD)HeapReAlloc(
-				g_hHeap, 0, pThreads->pItems, (pThreads->capacity * 2) * sizeof(DWORD));
-			if (p == NULL)
-				return;
-			pThreads->capacity *= 2;
-			pThreads->pItems = p;
-		}
-		pThreads->pItems[pThreads->size++] = currentThread->tid;
-
-		currentThread = currentThread->next;
-	}
-#endif
 }
 
 //-------------------------------------------------------------------------
