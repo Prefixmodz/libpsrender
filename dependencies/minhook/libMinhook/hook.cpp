@@ -260,6 +260,11 @@ static VOID EnumerateThreads(PFROZEN_THREADS pThreads)
 		if ((DWORD)currentThread->tid == currentTid)
 			continue;
 
+		// Skip threads with no name
+		char threadName[32];
+		if (sceKernelGetThreadName(currentThread->tid, threadName) < 0)
+			continue;
+
 		if (pThreads->pItems == NULL) {
 			pThreads->capacity = INITIAL_THREAD_CAPACITY;
 			pThreads->pItems = (LPDWORD)HeapAlloc(
