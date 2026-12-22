@@ -54,17 +54,49 @@ thread* GetById(uint32_t id)
 	return nullptr;
 }
 
-#elif _SCE_TARGET_OS_PROSPERO
+#elif _SCE_TARGET_OS_PROSPERO // 0x006C218
 
 thread* GetByName(const char* name)
 {
-	(void)name;
+	auto libkernel = GetModuleAddress<uintptr_t>("libkernel.sprx");
+	if (libkernel == 0)
+	{
+		printf("Failed to get libkernel.sprx address\n");
+		return nullptr;
+	}
+
+	auto currentThread = *reinterpret_cast<thread**>(GetAbsoluteAddress(0x006C218, libkernel));
+	while (currentThread != nullptr)
+	{
+		char threadName[32];
+		if (sceKernelGetThreadName(currentThread->tid, threadName) < 0)
+		{
+			return nullptr;
+		}
+
+		if (strcmp(threadName, name) == 0)
+			return currentThread;
+
+		currentThread = currentThread->next;
+	}
 	return nullptr;
 }
 
 thread* GetById(uint32_t id)
 {
-	(void)id;
+	auto libkernel = GetModuleAddress<uintptr_t>("libkernel.sprx");
+	if (libkernel == 0)
+	{
+		printf("Failed to get libkernel.sprx address\n");
+		return nullptr;
+	}
+	auto currentThread = *reinterpret_cast<thread**>(GetAbsoluteAddress(0x006C218, libkernel));
+	while (currentThread != nullptr)
+	{
+		if (currentThread->tid == id)
+			return currentThread;
+		currentThread = currentThread->next;
+	}
 	return nullptr;
 }
 

@@ -248,14 +248,7 @@ static void ProcessThreadIPs(HANDLE hThread, UINT pos, UINT action) {
 static VOID EnumerateThreads(PFROZEN_THREADS pThreads) {
 
 #if _SCE_TARGET_OS_ORBIS
-	//return;
-	// 0x0058248 is a reverse-engineered offset into a specific libkernel.sprx build's
-	// data section, pointing at the head of the FreeBSD-derived allproc-style `thread*`
-	// linked list `struct thread` (see StubMaker/Include/Defs/KernelExtDefs.h) mirrors.
-	// It is PS4-kernel-build-specific and has not been re-derived for Prospero's
-	// libkernel (different binary, near-certainly a different offset and struct
-	// layout) — see the #elif _SCE_TARGET_OS_PROSPERO branch below.
-	auto currentThread = *reinterpret_cast<thread**>(GetAbsoluteAddress(0x601A8, lpLibkernelBase));
+	auto currentThread = *reinterpret_cast<thread**>(GetAbsoluteAddress(0x0058248, lpLibkernelBase));
 	if (currentThread == nullptr)
 	{
 		printf("Failed to get current thread\n");
@@ -288,14 +281,38 @@ static VOID EnumerateThreads(PFROZEN_THREADS pThreads) {
 		currentThread = currentThread->next;
 	}
 #elif _SCE_TARGET_OS_PROSPERO
-	// No verified libkernel thread-list offset for Prospero yet (see the ORBIS branch
-	// above for what would be needed — it must be re-derived against Prospero's
-	// libkernel.sprx, reusing the PS4 offset here would walk arbitrary memory as if it
-	// were a linked list). Leaving pThreads empty means Freeze()/Unfreeze() suspend
-	// nothing: hook installation on Prospero is currently NOT thread-safe against other
-	// threads concurrently executing the patched bytes. Fine for single-shot early-init
-	// hooking; revisit before hooking anything hit by concurrent threads at hook time.
-	(void)pThreads;
+	auto currentThread = *reinterpret_cast<thread**>(GetAbsoluteAddress(0x006C218, lpLibkernelBase));
+	if (currentThread == nullptr)
+	{
+		printf("Failed to get current thread\n");
+	}
+	while (currentThread != nullptr)
+	{
+		if (currentThread->tid == GetCurrentThreadId())
+		{
+			currentThread = currentThread->next;
+			continue;
+		}
+
+		if (pThreads->pItems == NULL) {
+			pThreads->capacity = INITIAL_THREAD_CAPACITY;
+			pThreads->pItems = (LPDWORD)HeapAlloc(
+				g_hHeap, 0, pThreads->capacity * sizeof(DWORD));
+			if (pThreads->pItems == NULL)
+				return;
+		}
+		else if (pThreads->size >= pThreads->capacity) {
+			LPDWORD p = (LPDWORD)HeapReAlloc(
+				g_hHeap, 0, pThreads->pItems, (pThreads->capacity * 2) * sizeof(DWORD));
+			if (p == NULL)
+				return;
+			pThreads->capacity *= 2;
+			pThreads->pItems = p;
+		}
+		pThreads->pItems[pThreads->size++] = currentThread->tid;
+
+		currentThread = currentThread->next;
+	}
 #endif
 }
 
